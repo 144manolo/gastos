@@ -566,6 +566,10 @@ html, body { overscroll-behavior-x: none; }
 .med-cur{background:linear-gradient(160deg,rgba(0,240,255,.08),rgba(176,38,255,.08));border:1px solid rgba(0,240,255,.35);border-radius:14px;padding:12px;margin-bottom:12px}
 .med-cur h4{display:flex;justify-content:space-between;margin:0;color:#00f0ff;font-size:13px;letter-spacing:.08em}.med-cur p{margin:2px 0 8px;font-size:11px;color:#8892a4}
 .med-cur-row{display:flex;align-items:center;gap:8px;background:#111827;border-radius:10px;padding:9px 10px;margin-bottom:6px}.med-empty{font-size:12px;color:#8892a4;padding:6px 2px}
+#remSheet .fc-sheet-in{max-height:92vh;max-height:92dvh;overflow-y:auto;box-sizing:border-box}#remSheet .fc-sheet-in>*{flex-shrink:0}.rem-fields{display:flex;flex-direction:column;gap:10px}
+.med-pick{display:none;margin-top:8px;border:1px solid rgba(0,240,255,.25);border-radius:10px;background:#111827;max-height:44vh;overflow-y:auto}.med-pick.open{display:block}
+.fc-sheet-in .med-pick label{display:flex;align-items:center;gap:10px;padding:10px;color:#e8f0ff;font-size:14px;border-bottom:1px solid rgba(255,255,255,.07)}.med-pick label:last-child{border-bottom:0}.med-pick label.off{opacity:.5}.med-pick input{flex:none;width:20px;height:20px;accent-color:#00f0ff}.med-pick .rem-main small{display:block}
+.med-rx-old{color:#ff2d95!important}
 .med-doc{margin:12px 0}.med-doc label{display:block;color:#b026ff;font-size:13px;margin-bottom:6px}
 .med-doc textarea{width:100%;box-sizing:border-box;background:#111827;border:1px solid rgba(176,38,255,.45);border-radius:12px;color:#fff;padding:12px;font-size:15px;resize:vertical;font-family:inherit}
 .med-doc-btns{display:flex;gap:8px;margin-top:8px}.med-doc-btns button{flex:1;padding:10px 6px;border-radius:10px;border:1px solid rgba(0,255,136,.5);background:rgba(0,255,136,.08);color:#00ff88;font-size:12px}.med-doc-btns button.sec{border-color:rgba(255,255,255,.15);background:#111827;color:#cfe}
@@ -717,11 +721,20 @@ html, body { overscroll-behavior-x: none; }
 <div class="fc-sheet" id="remSheet" onclick="if(event.target===this)remCloseSheet()">
 <div class="fc-sheet-in">
 <h3 id="remSheetTitle"></h3>
+<div id="remPickBox"><button type="button" class="rem-imgbtn" id="remPickBtn" onclick="remPickToggle()"></button><div id="remPickList" class="med-pick"></div></div>
+<div id="remFields" class="rem-fields">
 <label>Nombre<input id="remTitle" type="text" maxlength="80"></label>
+<label id="remDoseBox">Dosis<input id="remDose" type="text" maxlength="40" placeholder="Ej.: 20 mg"></label>
 <div id="remDateBox"><div style="display:flex;gap:8px"><label style="flex:1">Fecha<input id="remDate" type="date"></label><label style="flex:1">Hora (opcional)<input id="remTime" type="time"></label></div>
 <label style="margin-top:10px">Repetir<select id="remRepeat" class="rem-sel"><option value="">No se repite</option><option value="week">Cada semana</option><option value="month">Cada mes</option><option value="year">Cada año</option></select></label></div>
-<label>Comentario<textarea id="remNote" rows="2"></textarea></label>
+<label><span id="remNoteLabel">Comentario</span><textarea id="remNote" rows="2"></textarea></label>
+<div id="remCurBox" class="rem-fields">
+<label>Para qué es<input id="remWhy" type="text" maxlength="80" placeholder="Ej.: protector de estómago"></label>
+<div style="display:flex;gap:8px"><label style="flex:1;min-width:0">Médico que la receta<input id="remDoctor" type="text" maxlength="60" placeholder="Ej.: médico de cabecera"></label><label style="flex:1;min-width:0">Receta válida hasta<input id="remRxEnd" type="date"></label></div>
+<label>Otros datos<textarea id="remExtra" rows="2" placeholder="Ej.: no tomar con leche, caja de 28"></textarea></label>
+</div>
 <div id="remImgBox"><input id="remImgInput" type="file" accept="image/*" style="display:none" onchange="remPickImage(this)"><button type="button" class="rem-imgbtn" id="remImgBtn" onclick="document.getElementById('remImgInput').click()">📷 Adjuntar imagen</button><div id="remImgPrev" class="rem-imgprev"></div></div>
+</div>
 <div class="fc-btns"><button class="sec" onclick="remCloseSheet()">Cancelar</button><button onclick="remSaveSheet()">Guardar</button></div>
 <button class="fc-del" id="remDel" onclick="remDeleteFromSheet()">🗑️ Eliminar</button>
 </div></div>
@@ -898,7 +911,7 @@ html, body { overscroll-behavior-x: none; }
 <!-- Modal de lista de la compra -->
 <div class="modal-overlay" id="shopModalOverlay">
 <div class="modal">
-<div class="modal-header"><h3>🛒 LISTA DE LA COMPRA</h3><button class="modal-close" onclick="closeShoppingModal()">✕</button></div>
+<div class="modal-header"><h3 id="shopModalTitle">🔔 RECORDATORIOS</h3><button class="modal-close" onclick="closeShoppingModal()">✕</button></div>
 <div class="rem-tabs shop-modal-tabs"><button class="rem-tab active">🛒 Compra</button><button class="rem-tab" onclick="remFromShop('rem')">📅 Recordatorios</button><button class="rem-tab" onclick="remFromShop('med')">💊 Medicación</button></div>
 <div class="shop-tabs">
 <button class="shop-tab active" id="shopTabList" onclick="switchShopTab('list')">📝 Lista actual</button>
@@ -1483,6 +1496,7 @@ else alertEl.className = 'budget-alert';
 }
 function openShoppingModalDirect() {
 if (isShopModalOpen) return;
+document.getElementById('shopModalTitle').textContent = '🔔 RECORDATORIOS';
 isShopModalOpen = true;
 currentShopTab = 'list';
 document.getElementById('shopModalOverlay').classList.add('active');
@@ -1493,6 +1507,7 @@ setTimeout(() => { renderShoppingTab(); }, 150);
 }
 function openShoppingModal() {
 if (isShopModalOpen) return;
+document.getElementById('shopModalTitle').textContent = '🛒 LISTA DE LA COMPRA';
 isShopModalOpen = true;
 currentShopTab = 'list';
 toggleMenu();
@@ -1644,7 +1659,32 @@ function startVoiceDescription() {
 }
   let notifTimeout;
 function showNotification(message, isError = false) { const notif = document.getElementById('notification'); clearTimeout(notifTimeout); notif.textContent = message; notif.className = 'notification show' + (isError ? ' error' : ''); notifTimeout = setTimeout(() => notif.classList.remove('show'), 3000); }
-function exportData() { const data = JSON.stringify({ transactions, categories, budgets, shoppingList, shoppingHistory }, null, 2); const blob = new Blob([data], { type: 'application/json' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `billetera-2025-2026-${new Date().toISOString().split('T')[0]}.json`; a.click(); URL.revokeObjectURL(url); toggleMenu(); showNotification('✓ Datos exportados'); }
+// Guarda un archivo dejando elegir carpeta y nombre. Devuelve 'saved' | 'shared' | 'downloaded' | 'cancelled'.
+// Chrome/Edge (PC y Android) y Samsung Internet abren el selector del sistema; en iPhone se usa el menú
+// Compartir ("Guardar en Archivos"); si el navegador no tiene ninguno de los dos, va a Descargas.
+async function saveFileAs(blob, name, description, accept) {
+  if (window.showSaveFilePicker) {
+    try {
+      const handle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description, accept }] });
+      const w = await handle.createWritable(); await w.write(blob); await w.close();
+      return 'saved';
+    } catch (e) { if (e && e.name === 'AbortError') return 'cancelled'; console.log('Selector de guardado:', e); }
+  }
+  const file = new File([blob], name, { type: blob.type });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return 'shared'; }
+    catch (e) { if (e && e.name === 'AbortError') return 'cancelled'; console.log('Compartir:', e); }
+  }
+  const url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1500);
+  return 'downloaded';
+}
+async function exportData() {
+  const data = JSON.stringify({ transactions, categories, budgets, shoppingList, shoppingHistory }, null, 2);
+  toggleMenu();
+  const r = await saveFileAs(new Blob([data], { type: 'application/json' }), `billetera-2025-2026-${new Date().toISOString().split('T')[0]}.json`, 'Datos de Contabilidad MFB', { 'application/json': ['.json'] });
+  showNotification({ saved: '✓ Datos guardados donde has elegido', shared: '✓ Datos exportados', downloaded: '✓ Guardado en Descargas: este navegador no deja elegir carpeta', cancelled: 'Exportación cancelada' }[r]);
+}
 function importData() { document.getElementById('importFile').click(); }
 function handleImport(event) { const file = event.target.files[0]; if (!file) return; const reader = new FileReader(); reader.onload = (e) => { try { const data = JSON.parse(e.target.result); if (data.transactions) { transactions = data.transactions; saveTransactions(); } if (data.categories) { categories = data.categories; saveCategories(); } if (data.budgets) { budgets = data.budgets; saveBudgets(); } if (data.shoppingList) { shoppingList = data.shoppingList; saveShoppingList(); } if (data.shoppingHistory) { shoppingHistory = data.shoppingHistory; saveShoppingList(); } updateCategoriesSelect(); updateUI(); updateCartBadge(); showNotification('✓ Datos importados'); } catch (err) { showNotification('Error al leer', true); } }; reader.readAsText(file); toggleMenu(); }
 document.getElementById('modalOverlay').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeModal(); });
@@ -1660,25 +1700,25 @@ document.getElementById('ocrMassiveModal').addEventListener('click', (e) => { if
 document.getElementById('imageChoiceModal').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeImageChoice(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (isModalOpen) closeModal(); if (isCatModalOpen) closeCategoriesModal(); if (isListModalOpen) closeListModal(); if (isAllModalOpen) closeAllModal(); if (isBudgetModalOpen) closeBudgetModal(); if (isShopModalOpen) closeShoppingModal(); if (isViewModalOpen) closeViewModal(); if (isInsightsModalOpen) closeInsightsModal(); if (isOCRMassiveOpen) closeOCRMassiveModal(); closeShopEditModal(); if (editingCat || editingSub) cancelEdit(); const menu = document.getElementById('sideMenu'); if (menu.classList.contains('active')) toggleMenu(); closeImageChoice(); } if (e.key === 'Enter') { if (editingCat) { const input = document.getElementById('catEditInput'); if (input && document.activeElement === input) saveCatEdit(editingCat); } if (editingSub) { const input = document.getElementById('subEditInput'); if (input && document.activeElement === input) { const parts = editingSub.split('::'); saveSubEdit(parts[0], parseInt(parts[1])); } } } });
 </script>
-<script src="js/ticket-parser.js?v=mx682y3r"></script>
-<script src="js/sync-merge.js?v=mx682y3r"></script>
-<script src="js/data-check.js?v=mx682y3r"></script>
-<script src="js/archive.js?v=mx682y3r"></script>
-<script src="js/sync.js?v=mx682y3r"></script>
-<script src="js/cats.js?v=mx682y3r"></script>
-<script src="js/ocr.js?v=mx682y3r"></script>
-<script src="js/historico.js?v=mx682y3r"></script>
-<script src="js/review.js?v=mx682y3r"></script>
-<script src="js/voice-parse.js?v=mx682y3r"></script>
-<script src="js/voice.js?v=mx682y3r"></script>
-<script src="js/split-calc.js?v=mx682y3r"></script>
-<script src="js/split.js?v=mx682y3r"></script>
-<script src="js/ticket-items.js?v=mx682y3r"></script>
-<script src="js/bill.js?v=mx682y3r"></script>
-<script src="js/report.js?v=mx682y3r"></script>
-<script src="js/forecast-calc.js?v=mx682y3r"></script>
-<script src="js/forecast.js?v=mx682y3r"></script>
-<script src="js/reminders.js?v=mx682y3r"></script>
-<script src="js/home.js?v=mx682y3r"></script>
+<script src="js/ticket-parser.js?v=mxr8d22a"></script>
+<script src="js/sync-merge.js?v=mxr8d22a"></script>
+<script src="js/data-check.js?v=mxr8d22a"></script>
+<script src="js/archive.js?v=mxr8d22a"></script>
+<script src="js/sync.js?v=mxr8d22a"></script>
+<script src="js/cats.js?v=mxr8d22a"></script>
+<script src="js/ocr.js?v=mxr8d22a"></script>
+<script src="js/historico.js?v=mxr8d22a"></script>
+<script src="js/review.js?v=mxr8d22a"></script>
+<script src="js/voice-parse.js?v=mxr8d22a"></script>
+<script src="js/voice.js?v=mxr8d22a"></script>
+<script src="js/split-calc.js?v=mxr8d22a"></script>
+<script src="js/split.js?v=mxr8d22a"></script>
+<script src="js/ticket-items.js?v=mxr8d22a"></script>
+<script src="js/bill.js?v=mxr8d22a"></script>
+<script src="js/report.js?v=mxr8d22a"></script>
+<script src="js/forecast-calc.js?v=mxr8d22a"></script>
+<script src="js/forecast.js?v=mxr8d22a"></script>
+<script src="js/reminders.js?v=mxr8d22a"></script>
+<script src="js/home.js?v=mxr8d22a"></script>
 </body>
 </html>

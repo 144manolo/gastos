@@ -101,7 +101,7 @@ function remMedHtml() {
   const cur = remData.current.filter(c => !c.del).sort((a, b) => a.name.localeCompare(b.name, 'es'));
   const log = remData.doctorLog.filter(l => !l.del).sort((a, b) => (b.at || 0) - (a.at || 0));
   let h = '<div class="med-cur"><h4>💊 MEDICACIÓN ACTUAL <span>' + cur.length + '</span></h4><p>Lo que te tomas ahora. Toca una para editarla.</p>' +
-    (cur.length ? cur.map(c => '<div class="med-cur-row"><div class="rem-main" onclick="remEdit(\'' + c.id + '\')"><b>' + escapeHtml(c.name) + '</b>' + (c.note ? '<small>' + escapeHtml(c.note) + '</small>' : '') + '</div><button class="rem-ico" title="Me falta: añadir a pedir" onclick="remCurNeed(\'' + c.id + '\')">🛒</button></div>').join('') : '<div class="med-empty">Aún no has añadido nada</div>') +
+    (cur.length ? cur.map(remCurRow).join('') : '<div class="med-empty">Aún no has añadido nada</div>') +
     '<button class="fc-add" onclick="remAddCur()">＋ Añadir a mi medicación actual</button></div>';
   h += '<button class="fc-add" onclick="remAdd()">＋ Añadir medicación que me falta</button>';
   h += '<div class="med-doc"><label>📝 Para preguntar al médico</label><textarea id="remDoc" rows="4" placeholder="Escribe aquí dudas, síntomas, cosas que decirle en la próxima cita…" oninput="remDocInput(this.value)">' + escapeHtml(remData.doctor.text || '') + '</textarea>' +
@@ -111,14 +111,23 @@ function remMedHtml() {
   h += '<div class="fc-sec"><h4>💊 Me falta o la he pedido <span>' + act.length + '</span></h4><p>Toca ✓ al pedirla y otra vez al tenerla: pasa al historial.</p>' +
     (act.length ? act.map(remMedRow).join('') : '<div class="empty-state"><div class="empty-state-icon">💊</div><div>No te falta nada</div></div>') + '</div>';
   if (done.length) h += '<div class="fc-sec"><h4 onclick="remShowDone=!remShowDone;remRender()" style="cursor:pointer">📜 Historial de medicación (' + done.length + ') ' + (remShowDone ? '▴' : '▾') + '</h4>' +
-    (remShowDone ? done.slice(0, 80).map(m => '<div class="rem-row done">' + (m.img ? '<img class="rem-thumb" src="' + escapeHtml(m.img) + '" onclick="openImgViewer(this.src)" alt="Imagen">' : '') + '<div class="rem-main" onclick="remEdit(\'' + m.id + '\')"><b>' + escapeHtml(m.name) + '</b><small>' + (m.doneAt ? 'tenida el ' + new Date(m.doneAt).toLocaleDateString('es-ES') : '') + '</small>' + (m.note ? '<small class="fc-cmt">💬 ' + escapeHtml(m.note) + '</small>' : '') + '</div><button class="rem-ico" title="Me vuelve a faltar" onclick="remMedAgain(\'' + m.id + '\')">↩️</button><button class="rem-ico" onclick="remDelete(\'' + m.id + '\')">🗑️</button></div>').join('') : '') + '</div>';
+    (remShowDone ? done.slice(0, 80).map(m => '<div class="rem-row done">' + (m.img ? '<img class="rem-thumb" src="' + escapeHtml(m.img) + '" onclick="openImgViewer(this.src)" alt="Imagen">' : '') + '<div class="rem-main" onclick="remEdit(\'' + m.id + '\')"><b>' + escapeHtml(remMedName(m)) + '</b><small>' + (m.doneAt ? 'tenida el ' + new Date(m.doneAt).toLocaleDateString('es-ES') : '') + '</small>' + (m.note ? '<small class="fc-cmt">💬 ' + escapeHtml(m.note) + '</small>' : '') + '</div><button class="rem-ico" title="Me vuelve a faltar" onclick="remMedAgain(\'' + m.id + '\')">↩️</button><button class="rem-ico" onclick="remDelete(\'' + m.id + '\')">🗑️</button></div>').join('') : '') + '</div>';
   return h;
+}
+// Nombre con dosis: "Omeprazol · 20 mg"
+function remMedName(m) { return m.name + (m.dose ? ' · ' + m.dose : ''); }
+function remCurRow(c) {
+  const who = [c.why, c.doctor ? '👨‍⚕️ ' + c.doctor : ''].filter(Boolean).join(' · '), old = c.rxEnd && c.rxEnd < remToday();
+  return '<div class="med-cur-row">' + (c.img ? '<img class="rem-thumb" src="' + escapeHtml(c.img) + '" onclick="openImgViewer(this.src)" alt="Imagen">' : '') +
+    '<div class="rem-main" onclick="remEdit(\'' + c.id + '\')"><b>' + escapeHtml(remMedName(c)) + '</b>' + (c.note ? '<small>' + escapeHtml(c.note) + '</small>' : '') + (who ? '<small>' + escapeHtml(who) + '</small>' : '') +
+    (c.rxEnd ? '<small' + (old ? ' class="med-rx-old"' : '') + '>📄 Receta ' + (old ? 'caducada el ' : 'hasta el ') + remFmtDate(c.rxEnd) + '</small>' : '') + (c.extra ? '<small class="fc-cmt">💬 ' + escapeHtml(c.extra) + '</small>' : '') +
+    '</div><button class="rem-ico" title="Me falta: añadir a pedir" onclick="remCurNeed(\'' + c.id + '\')">🛒</button></div>';
 }
 function remMedRow(m) {
   const asked = m.status === 'pedida';
   return '<div class="rem-row ' + (asked ? 'later' : 'overdue') + '"><div class="rem-chk" onclick="remMedStep(\'' + m.id + '\')">' + (asked ? '✓✓' : '✓') + '</div>' +
     (m.img ? '<img class="rem-thumb" src="' + escapeHtml(m.img) + '" onclick="openImgViewer(this.src)" alt="Imagen">' : '') +
-    '<div class="rem-main" onclick="remEdit(\'' + m.id + '\')"><b>' + escapeHtml(m.name) + '</b><small>' + (asked ? '📨 Pedida · toca para marcar que ya la tienes' : '❗ Me falta · toca cuando la pidas') + '</small>' + (m.note ? '<small class="fc-cmt">💬 ' + escapeHtml(m.note) + '</small>' : '') + '</div></div>';
+    '<div class="rem-main" onclick="remEdit(\'' + m.id + '\')"><b>' + escapeHtml(remMedName(m)) + '</b><small>' + (asked ? '📨 Pedida · toca para marcar que ya la tienes' : '❗ Me falta · toca cuando la pidas') + '</small>' + (m.note ? '<small class="fc-cmt">💬 ' + escapeHtml(m.note) + '</small>' : '') + '</div></div>';
 }
 
 // ---------- acciones ----------
@@ -132,11 +141,13 @@ function remDocArchive() {
   remSave(); remRender(); showNotification('💾 Guardado en el historial');
 }
 function remDocRestore(id) { const l = remData.doctorLog.find(x => x.id === id); if (!l) return; const cur = (remData.doctor.text || '').trim(); remData.doctor = { text: (cur ? cur + '\n' : '') + l.text, u: Date.now() }; remSave(); remRender(); showNotification('↩️ Recuperada en la casilla'); }
+// ¿Está ya esta medicación en "Me falta" o pedida?
+function remIsNeeded(c) { const n = remMedName(c).toLowerCase(); return remData.meds.some(m => !m.del && m.status !== 'done' && remMedName(m).toLowerCase() === n); }
+function remPushNeed(c) { const u = Date.now(); remData.meds.push({ id: remId(), name: c.name, dose: c.dose || '', note: c.note || '', img: c.img || '', status: 'falta', addedAt: u, u }); }
 function remCurNeed(id) {
   const c = remData.current.find(x => x.id === id); if (!c) return;
-  const ex = remData.meds.find(m => !m.del && m.status !== 'done' && m.name.toLowerCase() === c.name.toLowerCase());
-  if (ex) { showNotification('Ya está en "Me falta"'); return; }
-  const u = Date.now(); remData.meds.push({ id: remId(), name: c.name, note: c.note || '', status: 'falta', addedAt: u, u }); remSave(); remRender(); showNotification('🛒 Añadida a lo que me falta');
+  if (remIsNeeded(c)) { showNotification('Ya está en "Me falta"'); return; }
+  remPushNeed(c); remSave(); remRender(); showNotification('🛒 Añadida a lo que me falta');
 }
 function remAddCur() { remEditing = { id: null, kind: 'cur' }; remOpenSheet({}); }
 function remToggle(id) {
@@ -158,7 +169,7 @@ function remMedStep(id) {
 function remMedAgain(id) { const m = remData.meds.find(x => x.id === id); if (!m) return; m.status = 'falta'; m.addedAt = Date.now(); m.u = m.addedAt; remSave(); remRender(); showNotification('↩️ Vuelve a la lista'); }
 function remDelete(id) { const x = remFind(id); if (!x || !confirm('¿Eliminar definitivamente?')) return; x.del = true; x.u = Date.now(); remSave(); remRender(); }
 function remShareMeds() {
-  const txt = 'Medicación que me falta:\n' + remData.meds.filter(m => !m.del && m.status !== 'done').map(m => '• ' + m.name + (m.note ? ' (' + m.note + ')' : '') + (m.status === 'pedida' ? ' — ya pedida' : '')).join('\n');
+  const txt = 'Medicación que me falta:\n' + remData.meds.filter(m => !m.del && m.status !== 'done').map(m => '• ' + remMedName(m) + (m.note ? ' (' + m.note + ')' : '') + (m.status === 'pedida' ? ' — ya pedida' : '')).join('\n');
   if (navigator.share) navigator.share({ text: txt }).catch(() => {});
   else if (navigator.clipboard) navigator.clipboard.writeText(txt).then(() => showNotification('✓ Lista copiada'));
 }
@@ -177,23 +188,56 @@ function remOpenSheet(x) {
   const k = remEditing.kind, med = k !== 'item';
   document.getElementById('remSheetTitle').textContent = (remEditing.id ? 'Editar ' : 'Nueva ') + (k === 'cur' ? 'medicación actual' : (med ? 'medicación que me falta' : 'recordatorio'));
   document.getElementById('remTitle').value = (med ? x.name : x.title) || '';
-  document.getElementById('remTitle').placeholder = med ? 'Ej.: Omeprazol 20 mg' : 'Ej.: Cita dentista';
+  document.getElementById('remTitle').placeholder = med ? 'Ej.: Omeprazol' : 'Ej.: Cita dentista';
+  document.getElementById('remDoseBox').style.display = med ? 'block' : 'none'; document.getElementById('remDose').value = x.dose || '';
+  document.getElementById('remCurBox').style.display = k === 'cur' ? 'flex' : 'none';
+  document.getElementById('remWhy').value = x.why || ''; document.getElementById('remDoctor').value = x.doctor || '';
+  document.getElementById('remRxEnd').value = x.rxEnd || ''; document.getElementById('remExtra').value = x.extra || '';
+  document.getElementById('remNoteLabel').textContent = k === 'cur' ? 'Cómo y cuándo la tomo' : 'Comentario';
   document.getElementById('remNote').value = x.note || '';
   document.getElementById('remNote').placeholder = k === 'cur' ? 'Ej.: 1 en el desayuno' : (med ? 'Ej.: 1 al día, receta del 12/11' : 'Ej.: llevar la tarjeta sanitaria');
   document.getElementById('remDateBox').style.display = med ? 'none' : 'block';
-  remPendingImg = x.img || ''; document.getElementById('remImgBox').style.display = k === 'cur' ? 'none' : 'block'; remImgPreview();
+  remImgSeq++; remUploading = false; remPendingImg = x.img || ''; remImgPreview();
   document.getElementById('remDate').value = x.date || '';
   document.getElementById('remTime').value = x.time || '';
   document.getElementById('remRepeat').value = x.repeat || '';
   document.getElementById('remDel').style.display = remEditing.id ? 'block' : 'none';
-  document.getElementById('remSheet').classList.add('active');
-  setTimeout(() => document.getElementById('remTitle').focus(), 120);
+  remPickInit();
+  document.getElementById('remSheet').classList.add('active'); document.querySelector('#remSheet .fc-sheet-in').scrollTop = 0;
+  if (!remPick) setTimeout(() => document.getElementById('remTitle').focus(), 120);
 }
-let remPendingImg = '';
+
+// Desplegable "Elegir de mi medicación actual" al añadir lo que falta: se marcan una o varias y,
+// con "Añadir otra diferente", aparecen los campos para escribir una que no esté en la lista.
+let remPick = null; // { ids: Set, other: bool, open: bool } o null si no toca mostrarlo
+function remPickInit() {
+  const cur = remData.current.filter(c => !c.del);
+  remPick = remEditing.kind === 'med' && !remEditing.id && cur.length ? { ids: new Set(), other: false, open: false } : null;
+  remPickRender();
+}
+function remPickRender() {
+  document.getElementById('remPickBox').style.display = remPick ? 'block' : 'none';
+  document.getElementById('remFields').style.display = !remPick || remPick.other ? 'flex' : 'none';
+  if (!remPick) return;
+  const n = remPick.ids.size + (remPick.other ? 1 : 0), list = document.getElementById('remPickList'), top = list.scrollTop;
+  document.getElementById('remPickBtn').textContent = (n ? '💊 ' + n + (n === 1 ? ' elegida' : ' elegidas') : '💊 Elegir de mi medicación actual') + (remPick.open ? ' ▴' : ' ▾');
+  list.className = 'med-pick' + (remPick.open ? ' open' : '');
+  list.innerHTML = remData.current.filter(c => !c.del).sort((a, b) => a.name.localeCompare(b.name, 'es')).map(c => {
+    const off = remIsNeeded(c), sub = off ? 'Ya está en la lista' : c.note;
+    return '<label' + (off ? ' class="off"' : '') + '><input type="checkbox"' + (off ? ' disabled' : '') + (remPick.ids.has(c.id) ? ' checked' : '') + ' onchange="remPickSet(\'' + c.id + '\', this.checked)">' +
+      (c.img ? '<img class="rem-thumb" src="' + escapeHtml(c.img) + '" alt="">' : '') + '<span class="rem-main"><b>' + escapeHtml(remMedName(c)) + '</b>' + (sub ? '<small>' + escapeHtml(sub) + '</small>' : '') + '</span></label>';
+  }).join('') + '<label><input type="checkbox"' + (remPick.other ? ' checked' : '') + ' onchange="remPickOther(this.checked)"><span class="rem-main"><b>＋ Añadir otra diferente</b></span></label>';
+  list.scrollTop = top;
+}
+function remPickToggle() { remPick.open = !remPick.open; remPickRender(); }
+function remPickSet(id, on) { if (on) remPick.ids.add(id); else remPick.ids.delete(id); remPickRender(); }
+function remPickOther(on) { remPick.other = on; if (on) remPick.open = false; remPickRender(); if (on) document.getElementById('remTitle').focus(); }
+
+let remPendingImg = '', remUploading = false, remImgSeq = 0;
 function remImgPreview() {
   const b = document.getElementById('remImgPrev');
   b.innerHTML = remPendingImg ? '<img src="' + escapeHtml(remPendingImg) + '" onclick="openImgViewer(this.src)"><button type="button" onclick="remPendingImg=\'\';remImgPreview()">✕ Quitar</button>' : '';
-  document.getElementById('remImgBtn').textContent = remPendingImg ? '📷 Cambiar imagen' : '📷 Adjuntar imagen (foto de la receta, cita…)';
+  document.getElementById('remImgBtn').textContent = remPendingImg ? '📷 Cambiar imagen' : '📷 Adjuntar imagen (' + (remEditing && remEditing.kind === 'cur' ? 'foto de la caja, receta…' : 'foto de la receta, cita…') + ')';
 }
 // Reduce la foto (máx. 1600 px, JPEG) antes de subirla a Cloudinary
 async function remShrink(file) {
@@ -207,24 +251,35 @@ async function remShrink(file) {
 }
 async function remPickImage(input) {
   const f = input.files && input.files[0]; input.value = ''; if (!f) return;
-  const prev = document.getElementById('remImgPrev'); prev.innerHTML = '<div class="med-empty">⏳ Subiendo imagen…</div>';
-  try { remPendingImg = await uploadImageToCloudinary(await remShrink(f)); showNotification('✓ Imagen lista'); }
-  catch (e) { showNotification('No se pudo subir la imagen', true); }
+  const seq = ++remImgSeq; remUploading = true;
+  document.getElementById('remImgPrev').innerHTML = '<div class="med-empty">⏳ Subiendo imagen…</div>';
+  let url = '';
+  try { url = await uploadImageToCloudinary(await remShrink(f)); } catch (e) {}
+  if (seq !== remImgSeq) return; // se cerró la hoja o se eligió otra foto mientras subía
+  remUploading = false;
+  if (url) { remPendingImg = url; showNotification('✓ Imagen lista'); } else showNotification('No se pudo subir la imagen', true);
   remImgPreview();
 }
 function openImgViewer(src) { document.getElementById('imgViewerImg').src = src; document.getElementById('imgViewerOpen').href = src; document.getElementById('imgViewer').classList.add('active'); }
 function closeImgViewer() { document.getElementById('imgViewer').classList.remove('active'); }
-function remCloseSheet() { const s = document.getElementById('remSheet'); if (s) s.classList.remove('active'); remEditing = null; }
+function remCloseSheet() { const s = document.getElementById('remSheet'); if (s) s.classList.remove('active'); remEditing = null; remImgSeq++; remUploading = false; }
 function remSaveSheet() {
   if (!remEditing) return;
   const title = document.getElementById('remTitle').value.trim(), note = document.getElementById('remNote').value.trim(), u = Date.now();
-  if (!title) { showNotification('Escribe un nombre', true); return; }
+  const val = id => document.getElementById(id).value.trim(), dose = val('remDose');
+  if (remUploading) { showNotification('Espera a que termine de subir la imagen', true); return; }
+  if (remPick && !remPick.ids.size && !remPick.other) { showNotification('Elige una medicación o añade otra', true); return; }
+  if (!title && !(remPick && !remPick.other)) { showNotification('Escribe un nombre', true); return; }
   if (remEditing.kind === 'cur') {
-    if (remEditing.id) { const c = remData.current.find(x => x.id === remEditing.id); if (c) Object.assign(c, { name: title, note, u }); }
-    else remData.current.push({ id: remId(), name: title, note, u });
+    const f = { name: title, dose, note, why: val('remWhy'), doctor: val('remDoctor'), rxEnd: val('remRxEnd'), extra: val('remExtra'), img: remPendingImg, u };
+    if (remEditing.id) { const c = remData.current.find(x => x.id === remEditing.id); if (c) Object.assign(c, f); }
+    else remData.current.push({ id: remId(), ...f });
   } else if (remEditing.kind === 'med') {
-    if (remEditing.id) { const m = remData.meds.find(x => x.id === remEditing.id); if (m) Object.assign(m, { name: title, note, img: remPendingImg, u }); }
-    else remData.meds.push({ id: remId(), name: title, note, img: remPendingImg, status: 'falta', addedAt: u, u });
+    if (remEditing.id) { const m = remData.meds.find(x => x.id === remEditing.id); if (m) Object.assign(m, { name: title, dose, note, img: remPendingImg, u }); }
+    else {
+      if (remPick) remData.current.filter(c => !c.del && remPick.ids.has(c.id) && !remIsNeeded(c)).forEach(remPushNeed);
+      if (!remPick || remPick.other) remPushNeed({ name: title, dose, note, img: remPendingImg });
+    }
   } else {
     const date = document.getElementById('remDate').value, time = document.getElementById('remTime').value, repeat = date ? document.getElementById('remRepeat').value : '';
     if (remEditing.id) { const i = remData.items.find(x => x.id === remEditing.id); if (i) Object.assign(i, { title, note, date, time, repeat, img: remPendingImg, u }); }
