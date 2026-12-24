@@ -1,6 +1,6 @@
 /* Service worker · Mis Recibos — primero red, caché sin conexión; avisos en segundo plano */
 importScripts('./js/notify.js');
-const CACHE = 'mis-recibos-1';
+const CACHE = 'mis-recibos-2';
 const CORE = ['./', './index.html', './style.css', './manifest.json', './js/core.js', './js/store.js', './js/notify.js', './js/app.js', './icons/icon-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' }))))); self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('mis-recibos-') && x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())));

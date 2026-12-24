@@ -126,7 +126,8 @@
       '<button class="btn pri wide" data-act="ics">📅 Pasar los avisos al calendario</button><p class="mut sm">Es la forma segura: el calendario del móvil avisa aunque esta app esté cerrada. Si cambian fechas o importes, borra los anteriores y vuelve a pasarlos.</p>' +
       (perm === 'granted' ? '<p>✅ Notificaciones activadas</p>' : perm === 'default' ? '<button class="btn wide" data-act="perm">🔔 Activar notificaciones</button>' : '<p class="mut">Las notificaciones están bloqueadas o este navegador no las permite.</p>') +
       '<p class="mut sm">Las notificaciones salen al abrir la app. En Android con Chrome y la app instalada también pueden salir en segundo plano, pero el móvil decide cuándo.</p></div>' +
-      '<h2>Datos de GASTOS</h2><div class="card"><p style="margin-top:0">' + plur(nTx, 'movimiento leído', 'movimientos leídos') + ', ' + plur(R.length, 'recibo', 'recibos') + '.</p><p class="mut sm">' + esc(cloudMsg || (Store.hasCloud() ? 'Nube conectada.' : 'Sin nube: uso lo guardado en este móvil.')) + '</p><div class="btns"><button class="btn" data-act="cats">🏷️ Categorías incluidas</button><button class="btn" data-act="sync">🔄 Actualizar</button><button class="btn" data-act="cloud">☁️ Conexión</button><button class="btn" data-act="import">📥 Importar archivo</button></div><p class="mut sm">Lo que apuntes en GASTOS aparece solo al abrir esta app o volver a ella. Con «Actualizar» lo fuerzas.</p><p class="mut sm">Esta app solo lee GASTOS: no cambia ni borra ningún movimiento.</p></div>';
+      '<h2>Datos de GASTOS</h2><div class="card"><p style="margin-top:0">' + plur(nTx, 'movimiento leído', 'movimientos leídos') + ', ' + plur(R.length, 'recibo', 'recibos') + '.</p><p class="mut sm">' + esc(cloudMsg || (Store.hasCloud() ? 'Nube conectada.' : 'Sin nube: uso lo guardado en este móvil.')) + '</p><div class="btns"><button class="btn" data-act="cats">🏷️ Categorías incluidas</button><button class="btn" data-act="sync">🔄 Actualizar</button><button class="btn" data-act="cloud">☁️ Conexión</button><button class="btn" data-act="import">📥 Importar archivo</button></div><p class="mut sm">Lo que apuntes en GASTOS aparece solo al abrir esta app o volver a ella. Con «Actualizar» lo fuerzas.</p><p class="mut sm">Esta app solo lee GASTOS: no cambia ni borra ningún movimiento.</p></div>' +
+      '<h2>Pasar a Mi Central</h2><div class="card"><button class="btn pri wide" data-act="export">📤 Exportar</button><p class="mut sm">Guarda un archivo con los recibos que añadiste a mano, los pagos que marcaste, tus notas y tus documentos. En Mi Central: Ajustes → Traer mis datos.</p><p class="mut sm">No lleva tu token. Los movimientos de GASTOS se exportan desde GASTOS.</p></div>';
   }
   function render() {
     $('view').innerHTML = { prox: vProx, lista: vLista, comp: vComp, ajus: vAjus }[tab]();
@@ -215,10 +216,14 @@
     catch (e) { cloudMsg = 'No se pudo leer la nube: ' + e.message + '. Uso los datos guardados.'; if (loud) toast(cloudMsg); }
     await reload();
   }
+  function saveFile(blob, name) {
+    const u = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+  }
   function download(list) {
     if (!list.length) return toast('No hay cargos previstos');
-    const txt = C.ics(list, cfg(), new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z'), u = URL.createObjectURL(new Blob([txt], { type: 'text/calendar' })), a = document.createElement('a');
-    a.href = u; a.download = list.length > 1 ? 'mis-recibos.ics' : 'recibo.ics'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000);
+    const txt = C.ics(list, cfg(), new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z');
+    saveFile(new Blob([txt], { type: 'text/calendar' }), list.length > 1 ? 'mis-recibos.ics' : 'recibo.ics');
     toast('Abre el archivo descargado para añadirlo al calendario');
   }
   const firsts = () => { const s = new Set(); return ag.upcoming.filter(d => !s.has(d.r.key) && s.add(d.r.key)); };
@@ -241,6 +246,7 @@
     },
     cloudsave: async () => { const t = $('c_token').value.trim(), g = $('c_gist').value.trim(); if (!t || !g) return toast('Completa los dos campos'); Store.setCloud(t, g); close(); toast('Conectando…'); await sync(true); },
     import: () => $('fileJson').click(), doc: () => $('fileDoc').click(),
+    export: async () => { const x = await Store.exportFile(today, k => (byKey(k) || {}).name || ''); saveFile(x.blob, 'mis-recibos_' + today + '.json'); toast(x.docs ? 'Exportado, con ' + plur(x.docs, 'documento', 'documentos') : 'Exportado'); },
     docs: allDocs, view, viewback: () => back ? detail(back) : allDocs(),
     docdel: async id => { if (confirm('¿Borrar este documento?')) { await Store.delDoc(id); detail(cur); } },
     ics: () => download(firsts()), ics1: () => download(firsts().filter(d => d.r.key === cur)),

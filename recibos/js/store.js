@@ -92,6 +92,13 @@ const Store = (function () {
       await set('import', list); return list.length;
     },
     async docs(key) { return (await done((await db()).transaction('docs').objectStore('docs').getAll())).filter(d => key == null || d.key === key); },
+    // Lo propio de esta app en un archivo, para pasarlo a Mi Central. Nunca lleva el token ni el Gist.
+    async exportFile(date, nameOf) {
+      const b64 = b => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1)); r.onerror = () => ko(r.error); r.readAsDataURL(b); });
+      const list = (await this.docs()).filter(d => d.blob && d.blob.size), out = ['{"app":"mis-recibos","version":1,"date":' + JSON.stringify(date) + ',"cfg":' + JSON.stringify(cfg) + ',"docs":['];
+      for (let i = 0; i < list.length; i++) { const d = list[i]; out.push((i ? ',' : '') + JSON.stringify({ id: d.id, key: d.key, receipt: nameOf(d.key), name: d.name, type: d.type || d.blob.type, date: d.date, data: await b64(d.blob) })); }
+      out.push(']}'); return { blob: new Blob(out, { type: 'application/json' }), docs: list.length };
+    },
     addDoc: d => write('docs', s => s.put(d)), delDoc: id => write('docs', s => s.delete(id))
   };
 })();
