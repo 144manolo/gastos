@@ -260,9 +260,10 @@
         </div>
     </div>
 
+    <!-- Los datos salen de este móvil (o de tu nube), nunca de un archivo público -->
+    <script src="recibos/js/core.js"></script>
+    <script src="recibos/js/store.js"></script>
     <script>
-        const JSON_URL = 'datos-2022-2026.json';
-
         let allTransactions = [];
         let filteredTransactions = [];
         let mainChart = null;
@@ -415,10 +416,11 @@
         // ===== CARGA DE DATOS =====
         async function loadData() {
             try {
-                const response = await fetch(JSON_URL);
-                if (!response.ok) throw new Error(`Error ${response.status}`);
-                const data = await response.json();
-                allTransactions = data.transactions || [];
+                allTransactions = await Store.transactions();
+                if (!allTransactions.length) {
+                    document.getElementById('transactionsContainer').innerHTML = `<div class="empty-state"><div class="empty-state-icon">📥</div><div>No hay datos en este móvil</div><div style="font-size: 12px; margin: 8px 0;">Elige tu copia de datos-2022-2026.json. Se guarda solo en este móvil.</div><input type="file" accept=".json,application/json" onchange="importData(this)"></div>`;
+                    return;
+                }
                 const catSet = new Set();
                 const subSet = new Set();
                 allTransactions.forEach(t => { if (t.category) catSet.add(t.category); if (t.subcategory) subSet.add(t.subcategory); });
@@ -430,6 +432,11 @@
                 console.error('Error al cargar datos:', error);
                 document.getElementById('transactionsContainer').innerHTML = `<div class="empty-state"><div class="empty-state-icon">❌</div><div>Error al cargar datos</div><div style="font-size: 11px; margin-top: 8px;">${error.message}</div></div>`;
             }
+        }
+
+        async function importData(input) {
+            try { await Store.importFile(input.files[0]); await loadData(); }
+            catch (error) { alert('No se pudo leer el archivo: ' + error.message); }
         }
 
         function applyFilters() {

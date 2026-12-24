@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mfb-v2';
+const CACHE_NAME = 'mfb-v3';
 const urlsToCache = [
   '/gastos/',
   '/gastos/index.html',
@@ -21,7 +21,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((cacheNames) => {
       return Promise.all(
-        cacheNames.filter(name => name !== CACHE_NAME)
+        cacheNames.filter(name => name === 'mfb-v2')
           .map(name => caches.delete(name))
       );
     })
