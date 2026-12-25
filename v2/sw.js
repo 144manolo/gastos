@@ -2,7 +2,7 @@
  * - Archivos de la app: primero red (los cambios llegan al instante), caché si no hay conexión.
  * - Librerías (Chart.js, Tesseract): caché con actualización en segundo plano.
  * - Nunca toca GitHub (Gist), Cloudinary ni Google Drive: los datos siempre vienen frescos. */
-const APP_CACHE = 'mfb-v2-app-8';
+const APP_CACHE = 'mfb-v2-app-9';
 const LIB_CACHE = 'mfb-v2-lib-1';
 const CORE = ['./', './index.html', './manifest.json', './js/home.js', './js/ocr.js', './js/ticket-parser.js', './js/sync-merge.js', './js/data-check.js', './js/archive.js', './js/sync.js', './js/cats.js', './js/historico.js', './js/review.js', './js/voice-parse.js', './js/voice.js', './js/split-calc.js', './js/split.js', './js/report.js', './js/forecast-calc.js', './js/forecast.js', './js/reminders.js', './js/ticket-items.js', './js/bill.js'];
 const LIB_HOSTS = ['cdn.jsdelivr.net', 'tessdata.projectnaptha.com', 'unpkg.com'];

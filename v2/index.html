@@ -1662,14 +1662,18 @@ function showNotification(message, isError = false) { const notif = document.get
 // Guarda un archivo dejando elegir carpeta y nombre. Devuelve 'saved' | 'shared' | 'downloaded' | 'cancelled'.
 // Chrome/Edge (PC y Android) y Samsung Internet abren el selector del sistema; en iPhone se usa el menú
 // Compartir ("Guardar en Archivos"); si el navegador no tiene ninguno de los dos, va a Descargas.
-async function saveFileAs(blob, name, description, accept) {
+// `contenido` puede ser el archivo o una función que lo prepara: así se elige primero dónde guardarlo y se
+// prepara después (el navegador solo deja abrir el selector justo al tocar el botón).
+async function saveFileAs(contenido, name, description, accept) {
+  let blob; const prepara = async () => blob || (blob = typeof contenido === 'function' ? await contenido() : contenido);
   if (window.showSaveFilePicker) {
     try {
       const handle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description, accept }] });
-      const w = await handle.createWritable(); await w.write(blob); await w.close();
+      await prepara(); const w = await handle.createWritable(); await w.write(blob); await w.close();
       return 'saved';
     } catch (e) { if (e && e.name === 'AbortError') return 'cancelled'; console.log('Selector de guardado:', e); }
   }
+  await prepara();
   const file = new File([blob], name, { type: blob.type });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file] }); return 'shared'; }
@@ -1680,10 +1684,17 @@ async function saveFileAs(blob, name, description, accept) {
   return 'downloaded';
 }
 async function exportData() {
-  const data = JSON.stringify({ transactions, categories, budgets, shoppingList, shoppingHistory }, null, 2);
   toggleMenu();
-  const r = await saveFileAs(new Blob([data], { type: 'application/json' }), `billetera-2025-2026-${new Date().toISOString().split('T')[0]}.json`, 'Datos de Contabilidad MFB', { 'application/json': ['.json'] });
-  showNotification({ saved: '✓ Datos guardados donde has elegido', shared: '✓ Datos exportados', downloaded: '✓ Guardado en Descargas: este navegador no deja elegir carpeta', cancelled: 'Exportación cancelada' }[r]);
+  let sinFoto = 0;
+  // Van también la medicación y, dentro del archivo, las fotos de la medicación y de la compra
+  const prepara = async () => {
+    const reminders = remExport(), enlaces = [...reminders.current, ...reminders.meds].map(x => x.img).concat([...shoppingList, ...shoppingHistory].map(x => x.image));
+    const { photos, failed } = await remExportPhotos(enlaces, (n, t) => showNotification(`📷 Guardando las fotos: ${n} de ${t}`));
+    sinFoto = failed;
+    return new Blob([JSON.stringify({ transactions, categories, budgets, shoppingList, shoppingHistory, reminders, photos }, null, 2)], { type: 'application/json' });
+  };
+  const r = await saveFileAs(prepara, `billetera-2025-2026-${new Date().toISOString().split('T')[0]}.json`, 'Datos de Contabilidad MFB', { 'application/json': ['.json'] });
+  showNotification({ saved: '✓ Datos guardados donde has elegido', shared: '✓ Datos exportados', downloaded: '✓ Guardado en Descargas: este navegador no deja elegir carpeta', cancelled: 'Exportación cancelada' }[r] + (sinFoto && r !== 'cancelled' ? ` · ${sinFoto === 1 ? '1 foto no se ha podido incluir' : sinFoto + ' fotos no se han podido incluir'}` : ''));
 }
 function importData() { document.getElementById('importFile').click(); }
 function handleImport(event) { const file = event.target.files[0]; if (!file) return; const reader = new FileReader(); reader.onload = (e) => { try { const data = JSON.parse(e.target.result); if (data.transactions) { transactions = data.transactions; saveTransactions(); } if (data.categories) { categories = data.categories; saveCategories(); } if (data.budgets) { budgets = data.budgets; saveBudgets(); } if (data.shoppingList) { shoppingList = data.shoppingList; saveShoppingList(); } if (data.shoppingHistory) { shoppingHistory = data.shoppingHistory; saveShoppingList(); } updateCategoriesSelect(); updateUI(); updateCartBadge(); showNotification('✓ Datos importados'); } catch (err) { showNotification('Error al leer', true); } }; reader.readAsText(file); toggleMenu(); }
@@ -1718,7 +1729,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (isMo
 <script src="js/report.js?v=mxr8d22a"></script>
 <script src="js/forecast-calc.js?v=mxr8d22a"></script>
 <script src="js/forecast.js?v=mxr8d22a"></script>
-<script src="js/reminders.js?v=mxr8d22a"></script>
+<script src="js/reminders.js?v=mxr8d22b"></script>
 <script src="js/home.js?v=mxr8d22a"></script>
 </body>
 </html>

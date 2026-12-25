@@ -9,6 +9,30 @@ function remLoad() { try { const o = JSON.parse(localStorage.getItem(REM_KEY) ||
 let remData = remLoad();
 function remSave(skipCloud) { try { localStorage.setItem(REM_KEY, JSON.stringify(remData)); } catch (e) {} if (!skipCloud && typeof saveToCloud === 'function') saveToCloud(); updateCartBadge(); }
 function remState() { return remData; }
+// Para "Exportar datos": la medicación actual, la que falta o está pedida y las notas para el médico, sin lo borrado
+function remExport() {
+  const vivos = k => remData[k].filter(x => !x.del);
+  return { current: vivos('current'), meds: vivos('meds'), doctor: remData.doctor, doctorLog: vivos('doctorLog') };
+}
+// Las fotos son enlaces a Cloudinary. Aquí se descargan, se reducen y se devuelven como { enlace: 'data:image/jpeg;base64,…' },
+// para que la copia las lleve dentro. Si alguna falla, se cuenta y en la copia queda su enlace.
+async function remExportPhotos(enlaces, avance) {
+  const cola = [...new Set(enlaces.filter(u => /^https:\/\//.test(u || '')))], total = cola.length, photos = {};
+  let hechas = 0, failed = 0;
+  const una = async u => {
+    const corte = new AbortController(), reloj = setTimeout(() => corte.abort(), 20000);
+    try {
+      const r = await fetch(u, { signal: corte.signal, cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status);
+      const b = await r.blob(); if (!/^image\//.test(b.type)) throw new Error('no es una imagen');
+      const f = await remShrink(b, 1000);
+      photos[u] = await new Promise((ok, mal) => { const l = new FileReader(); l.onload = () => ok(l.result); l.onerror = () => mal(l.error); l.readAsDataURL(f); });
+    } catch (e) { failed++; console.log('Foto fuera de la copia:', e); }
+    clearTimeout(reloj); avance(++hechas, total);
+  };
+  const turno = async () => { while (cola.length) await una(cola.shift()); };
+  await Promise.all([turno(), turno(), turno(), turno()]);
+  return { photos, failed };
+}
 function remMerge(remote) {
   if (!remote) return false;
   let ch = false;
@@ -240,9 +264,9 @@ function remImgPreview() {
   document.getElementById('remImgBtn').textContent = remPendingImg ? '📷 Cambiar imagen' : '📷 Adjuntar imagen (' + (remEditing && remEditing.kind === 'cur' ? 'foto de la caja, receta…' : 'foto de la receta, cita…') + ')';
 }
 // Reduce la foto (máx. 1600 px, JPEG) antes de subirla a Cloudinary
-async function remShrink(file) {
+async function remShrink(file, lado = 1600) {
   try {
-    const bmp = await createImageBitmap(file), k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const bmp = await createImageBitmap(file), k = Math.min(1, lado / Math.max(bmp.width, bmp.height));
     const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
     cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
     const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.85));
